@@ -2,9 +2,11 @@
 
 Telegram pings for local Codex and Claude Code runs.
 
-Write-up: [I Built a Tiny Telegram Bell for My Coding Agents](https://medium.com/@romanlicursi/i-built-a-little-machine-that-lets-me-ship-from-my-phone-bbadbcdd8703)
+Write-up: [A Text Message When My Coding Agent Is Done](https://medium.com/@romanlicursi/i-built-a-little-machine-that-lets-me-ship-from-my-phone-bbadbcdd8703)
 
-The useful version of this project is small: keep starting Codex `/goal` prompts and Claude Code sessions exactly the way you already do, but get a Telegram message when they finish, fail, or need your attention.
+This is a small local notifier for a common coding-agent problem: you start Codex or Claude Code, walk away, and then keep checking the terminal to see whether it finished, failed, or needs permission.
+
+Instead, this sends a Telegram message when the run changes state.
 
 ```text
 Codex /goal or Claude Code run
@@ -13,12 +15,12 @@ Codex /goal or Claude Code run
   -> Telegram ping
 ```
 
-No queue. No board. No orchestration required.
+No queue. No board. No orchestration required. It does not start work from your phone; it tells you when local work needs attention.
 
 ## What It Does
 
-- Sends Telegram when Codex finishes a turn or goal.
-- Sends Telegram when Claude Code stops, fails, or needs input.
+- Sends Telegram when Codex finishes a turn or `/goal`.
+- Sends Telegram when Claude Code finishes, fails, or needs input.
 - Notifies every time, with no duration threshold.
 - Includes agent, project folder, status, optional duration, and a short final summary or output tail.
 - Redacts common secret patterns before sending.
@@ -35,6 +37,8 @@ Duration: 8m 12s
 Final:
 Completed validation and wrote completion audit.
 ```
+
+This is useful even for short runs. If something that should take an hour finishes in two minutes, that is usually exactly when you want a ping.
 
 ## Install
 
