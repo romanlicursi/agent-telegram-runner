@@ -1,99 +1,84 @@
-# I Built a Little Machine That Lets Me Ship from My Phone
+# I Built a Tiny Telegram Bell for My Coding Agents
 
-I wanted one message to be enough.
+The bigger idea was fun.
 
-Not one message to remind me to work later. Not one message to add another task to a board I would eventually ignore.
+Telegram as a remote control. A queue. A Mac worker. Codex building. Claude Code reviewing. Maybe Hermes eventually orchestrating everything.
 
-One message that actually starts the work.
+But the thing I actually wanted every day was smaller.
 
-So I built a small runner that connects Telegram to my Mac, Codex, Claude Code, and a durable queue.
+I wanted my phone to tell me when the agents were done.
 
-The loop is simple:
+That is it.
 
-Telegram command -> intake queue -> Mac worker -> Codex build -> Claude review -> Telegram result.
+When I start a long Codex `/goal`, I do not want to keep checking the terminal. When Claude Code is working through a review or a fix, I do not want to babysit the tab. If the run finishes in two hours, great. If it finishes in two minutes by accident, I especially want to know.
 
-That is the whole magic trick.
+So I reduced the project to a tiny hook:
 
-The thing I care about is not that it uses Telegram. Telegram is just the remote control. The interesting part is that the system keeps the boundary between "cloud can coordinate" and "my Mac can actually work inside my repos."
+Codex or Claude Code run -> local completion hook -> secret redaction -> Telegram message.
 
-Cloud is good at intake, notifications, dashboards, and fallback research.
+No board.
 
-My Mac is good at local repo context, authenticated CLIs, project files, and the real coding loop.
+No custom Jira.
 
-The first version tries not to be clever.
+No cloud fallback.
 
-It has:
+No pretending my Mac can execute local CLIs while asleep.
 
-- a Telegram bot
-- a Next.js route on Vercel
-- a Trigger.dev cloud task
-- a local polling worker
-- a file-backed job store
-- project context snapshots
-- Codex CLI execution
-- Claude Code review
-- status, logs, cancel, and worker heartbeat commands
+Just a bell.
 
-The best part is the local path.
+The notifier sends a Telegram message when:
 
-I can text:
+- Codex finishes a turn or goal
+- Claude Code stops normally
+- Claude Code fails
+- Claude Code needs input or permission
 
-`/goal ridge-sites --review fix the thing I described in the README`
+There is no duration threshold. Every finish pings me, because an unexpectedly short finish is often more important than a long one.
 
-The Mac sees it, claims it, runs Codex in the target repo, hands the result to Claude Code for review, and sends me the outcome.
+A normal message looks like:
 
-If it gets blocked, I can ask for logs from the same chat.
+`Codex finished`
 
-`/status`
+`Project: cauhec-automation`
 
-`/workers`
+`Status: done`
 
-`/logs goal_...`
+`Duration: 8m 12s`
 
-That tiny interface matters. A lot of agent workflows fail because the only way to babysit them is to keep checking terminals. This moves the control surface to the place I already have with me.
+`Final:`
 
-I also had to make the boring safety decisions explicit.
+`Completed validation and wrote completion audit.`
 
-The public repo does not include my private project context. It uses a `projects.example.json` file, while my real machine has a gitignored `projects.local.json`.
+The code is intentionally boring.
 
-Context snapshots are generated locally and kept out of git.
+It is a local Node script at `~/.local/bin/agent-finished-notify`.
 
-Secrets stay in `.env.local`, Vercel, and Trigger.dev.
+Codex calls it through the existing `notify` setting in `~/.codex/config.toml`.
 
-The local worker blocks obvious dangerous requests: sending campaigns, spending money, creating payment flows, deleting production data, or deploying production without explicit approval.
+Claude Code calls it through global hooks in `~/.claude/settings.json`: `Stop`, `StopFailure`, and `Notification`.
 
-That is not glamorous, but it is the difference between a toy and something I can leave running while I sleep.
+The script reads Telegram credentials from a private env file, redacts obvious secret patterns, sends a concise message, and exits cleanly even if Telegram is down. Hook commands should never break the agent that called them.
 
-The overnight test was the real milestone.
+The important design choice was not to make Telegram the orchestrator.
 
-Telegram was live.
+I still start work where the work belongs:
 
-Vercel was deployed.
+Codex for `/goal` runs.
 
-Trigger.dev had the cloud task.
+Claude Code for review, planning, and code sessions.
 
-The Mac worker was polling.
+Telegram is just the ambient signal that the work changed state.
 
-`caffeinate` kept the laptop awake.
+That turns out to be enough.
 
-Codex and Claude Code were both logged in.
+The real pain was not "I need to run agents from my phone."
 
-And the bot sent back: worker online.
+The real pain was "I started something valuable, walked away, and now I do not know whether it finished, failed, or is waiting for me."
 
-There are still obvious next steps. Better worker supervision. A real board view. Smarter project routing. Maybe a Hermes layer once the core loop earns it.
-
-But I am glad I did not start there.
-
-The useful primitive is smaller:
-
-Can I text a goal from my phone and have the right machine pick it up?
-
-Now, yes.
+This fixes that.
 
 The repo is public here:
 
 https://github.com/romanlicursi/agent-telegram-runner
 
-It is not trying to be a grand agent platform.
-
-It is a small machine for removing the gap between having the thought and starting the work.
+The name still has some history in it. The first prototype explored a fuller Telegram runner. The useful daily piece is now the notifier: a small completion bell for local coding agents.

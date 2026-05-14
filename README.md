@@ -1,135 +1,161 @@
-# Agent Telegram Runner
+# Agent Telegram Notifier
 
-Phone-first coding orchestration for a single developer.
+Telegram pings for local Codex and Claude Code runs.
 
-Write-up: [I Built a Little Machine That Lets Me Ship from My Phone](https://medium.com/@romanlicursi/i-built-a-little-machine-that-lets-me-ship-from-my-phone-bbadbcdd8703)
+Write-up: [I Built a Tiny Telegram Bell for My Coding Agents](https://medium.com/@romanlicursi/i-built-a-little-machine-that-lets-me-ship-from-my-phone-bbadbcdd8703)
 
-It supports two paths:
-
-- Local Mac mode: Telegram -> Mac polling worker -> Codex CLI -> Claude Code review -> Telegram result.
-- Cloud-safe mode: Telegram -> Vercel webhook -> Trigger.dev -> Anthropic API -> Telegram result.
-
-The local path is the main event. It lets you text a goal from your phone, have your Mac claim the job, run local coding agents in the real repo, and send the result back to Telegram.
-
-## Commands
-
-- `/goal [project] [--review] <goal text>` queues goal work.
-- `/status [job-id|trigger-run-id]` checks a local job or Trigger.dev run.
-- `/logs <job-id>` returns recent local job logs.
-- `/cancel <job-id>` cancels a queued local job.
-- `/workers` shows local worker heartbeats.
-- `/whoami` returns your Telegram chat/user identifiers for setup.
-- `/projects` lists configured projects.
-- `/help` shows command syntax.
-
-## Safety Model
-
-- Secrets live in `.env.local`, Vercel, and Trigger.dev, never in git.
-- Project context is configured in `projects.local.json`, which is gitignored.
-- Context snapshots are generated into `context-snapshots/`, which is also gitignored except for `.gitkeep`.
-- The local worker applies safety gates before running Codex.
-- The runner blocks obvious email sends, campaign launches, payment actions, destructive data changes, and production deploys unless you explicitly approve them.
-
-## Project Config
-
-Copy the example config and point it at your own repos:
-
-```bash
-cp projects.example.json projects.local.json
-```
-
-Each project defines:
-
-- `key`: the name you text in Telegram.
-- `rootDir`: the repo where Codex and Claude Code should run.
-- `localSourcePaths`: read-only context files to snapshot.
-- `safetyNote`: project-specific rules injected into every local goal.
-
-Then generate safe snapshots:
-
-```bash
-npm run sync-context
-```
-
-Review the generated files before using cloud mode.
-
-## Local Setup
-
-```bash
-npm install
-cp .env.example .env.local
-npm run sync-context
-npm test
-npm run typecheck
-npm run smoke:local-full
-```
-
-Fill `.env.local` with:
+The useful version of this project is small: keep starting Codex `/goal` prompts and Claude Code sessions exactly the way you already do, but get a Telegram message when they finish, fail, or need your attention.
 
 ```text
+Codex /goal or Claude Code run
+  -> local hook fires
+  -> notifier redacts secrets
+  -> Telegram ping
+```
+
+No queue. No board. No orchestration required.
+
+## What It Does
+
+- Sends Telegram when Codex finishes a turn or goal.
+- Sends Telegram when Claude Code stops, fails, or needs input.
+- Notifies every time, with no duration threshold.
+- Includes agent, project folder, status, optional duration, and a short final summary or output tail.
+- Redacts common secret patterns before sending.
+- Preserves Codex's existing desktop notification by forwarding to the original Codex notifier.
+
+Example:
+
+```text
+Claude Code finished
+Project: cauhec-automation
+Status: done
+Duration: 8m 12s
+
+Final:
+Completed validation and wrote completion audit.
+```
+
+## Install
+
+Copy the notifier somewhere on your PATH:
+
+```bash
+mkdir -p ~/.local/bin
+cp scripts/agent-finished-notify ~/.local/bin/agent-finished-notify
+chmod +x ~/.local/bin/agent-finished-notify
+```
+
+Create a private env file:
+
+```bash
+mkdir -p ~/.config/agent-notify
+cat > ~/.config/agent-notify/env <<'EOF'
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_ALLOWED_CHAT_ID=
-LOCAL_WORKER_SECRET=
-ANTHROPIC_API_KEY=
-TRIGGER_SECRET_KEY=
-TRIGGER_PROJECT_REF=
-APP_BASE_URL=
+EOF
 ```
 
-## Local Mac Worker
-
-For the simplest phone-to-Mac path, do not use a tunnel. Let the Mac poll Telegram directly:
+You can also point the notifier at another env file:
 
 ```bash
-npm run preflight
-caffeinate -dimsu
+export AGENT_NOTIFY_ENV_FILE=/path/to/.env.local
 ```
 
-If the bot has a webhook set for Vercel, remove it before direct polling:
+## Codex Hook
+
+In `~/.codex/config.toml`, set:
+
+```toml
+notify = ["/Users/YOU/.local/bin/agent-finished-notify", "codex", "turn-ended"]
+```
+
+If you want to keep an existing Codex desktop notifier, set:
 
 ```bash
-curl -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/deleteWebhook"
+export AGENT_NOTIFY_CODEX_DESKTOP_NOTIFIER="/path/to/original/notifier"
 ```
 
-In a second terminal:
+The notifier will call that original binary after sending the Telegram ping.
+
+## Claude Code Hooks
+
+In `~/.claude/settings.json`, add:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/YOU/.local/bin/agent-finished-notify claude Stop",
+            "async": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/YOU/.local/bin/agent-finished-notify claude StopFailure",
+            "async": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/YOU/.local/bin/agent-finished-notify claude Notification",
+            "async": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+## Test
+
+Dry run:
 
 ```bash
-npm run worker
+AGENT_NOTIFY_DRY_RUN=true ~/.local/bin/agent-finished-notify claude Stop <<'JSON'
+{"cwd":"/tmp/example-project","duration_ms":492000,"summary":"Completed validation."}
+JSON
 ```
 
-Now text the bot:
-
-```text
-/projects
-/goal example --review Build the thing
-/status
-/workers
-/logs <job-id>
-```
-
-## Cloud Deploy
-
-Vercel hosts the Next.js webhook at `/api/telegram`. Trigger.dev runs the cloud-safe Anthropic task.
+Real Telegram smoke:
 
 ```bash
-vercel link
-vercel env add TELEGRAM_BOT_TOKEN production
-vercel env add TELEGRAM_WEBHOOK_SECRET production
-vercel env add TELEGRAM_ALLOWED_CHAT_ID production
-vercel env add TRIGGER_SECRET_KEY production
-vercel env add TRIGGER_PROJECT_REF production
-vercel env add ANTHROPIC_API_KEY production
-vercel env add ANTHROPIC_MODEL production
-vercel deploy --prod
-npm run trigger:deploy
+~/.local/bin/agent-finished-notify codex turn-ended <<'JSON'
+{"cwd":"/tmp/example-project","summary":"Notifier smoke test."}
+JSON
 ```
 
-Then set the Telegram webhook:
+## Optional Runner
 
-```bash
-curl -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
-  -H "content-type: application/json" \
-  -d "{\"url\":\"$APP_BASE_URL/api/telegram\",\"secret_token\":\"$TELEGRAM_WEBHOOK_SECRET\",\"allowed_updates\":[\"message\",\"edited_message\"]}"
-```
+This repo also contains an experimental Telegram-to-local-worker runner from the first prototype. The daily-use feature is the notifier above. The runner code remains here as a reference for a larger system that can queue `/goal` work, poll Telegram, and hand jobs to local Codex/Claude workers.
 
-Webhook mode and direct polling mode are mutually exclusive in Telegram. Use webhook mode for Vercel/Trigger and `deleteWebhook` before `npm run worker`.
+The runner blocks obvious email sends, campaign launches, payment actions, destructive data changes, and production deploys unless you explicitly approve them.
+
+Context snapshots are generated locally and kept out of git except for placeholder files.
+
+For that older mode, see:
+
+- `scripts/worker.mjs`
+- `app/api/telegram/route.ts`
+- `src/worker/local-worker.ts`
+- `projects.example.json`
+
+Secrets and private project config should stay in `.env.local`, `~/.config/agent-notify/env`, and `projects.local.json`, never in git.
