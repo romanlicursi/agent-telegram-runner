@@ -1,0 +1,16 @@
+.next
+node_modules
+.env
+.env*.local
+!.env.example
+coverage
+dist
+*.log
+*.tsbuildinfo
+.agent-runs
+.vercel
+projects.local.json
+context-snapshots/*.md
+!context-snapshots/.gitkeep
+docs/*.md
+!docs/.gitkeep

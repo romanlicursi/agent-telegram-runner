@@ -1,0 +1,17 @@
+{
+  "defaultProjectKey": "example",
+  "projects": [
+    {
+      "key": "example",
+      "label": "Example Project",
+      "rootDir": "/absolute/path/to/your/project",
+      "snapshotFile": "example.md",
+      "aliases": ["demo"],
+      "localSourcePaths": [
+        "/absolute/path/to/your/project/AGENTS.md",
+        "/absolute/path/to/your/project/README.md"
+      ],
+      "safetyNote": "Read-only example context. Do not send external messages, spend money, delete production data, or deploy without explicit approval."
+    }
+  ]
+}
