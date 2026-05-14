@@ -37,17 +37,7 @@ There is no duration threshold. Every finish pings me, because an unexpectedly s
 
 A normal message looks like:
 
-`Codex finished`
-
-`Project: cauhec-automation`
-
-`Status: done`
-
-`Duration: 8m 12s`
-
-`Final:`
-
-`Completed validation and wrote completion audit.`
+"Codex finished. Project: cauhec-automation. Status: done. Duration: 8m 12s. Final: Completed validation and wrote completion audit."
 
 The code is intentionally boring.
 
