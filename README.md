@@ -2,6 +2,8 @@
 
 Phone-first coding orchestration for a single developer.
 
+Write-up: [I Built a Little Machine That Lets Me Ship from My Phone](https://medium.com/@romanlicursi/i-built-a-little-machine-that-lets-me-ship-from-my-phone-bbadbcdd8703)
+
 It supports two paths:
 
 - Local Mac mode: Telegram -> Mac polling worker -> Codex CLI -> Claude Code review -> Telegram result.
